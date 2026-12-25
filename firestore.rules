@@ -1,0 +1,280 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Reusable Hardened Helpers ----
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidTimeStr(t) {
+      return t is string && t.size() == 5 && t.matches('^[0-2][0-9]:[0-5][0-9]$');
+    }
+
+    function isBoundedString(s, minLen, maxLen) {
+      return s is string && s.size() >= minLen && s.size() <= maxLen;
+    }
+
+    // ---- Entity Validation Blueprints ----
+    function isValidPreferences(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'displayName', 'goalType', 'experienceLevel',
+        'dailyCalorieGoal', 'dailyWaterGoalMl', 'weeklyWorkoutGoal', 'targetWeightKg',
+        'weightUnit', 'waterUnit',
+        'workoutReminderEnabled', 'workoutReminderTime', 'workoutReminderDays', 'workoutReminderLabel',
+        'hydrationReminderEnabled', 'hydrationIntervalMin', 'hydrationWakeTime', 'hydrationSleepTime',
+        'soundAlertsEnabled', 'browserNotificationsEnabled', 'sampleSeeded',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'displayName', 'goalType', 'experienceLevel',
+        'dailyCalorieGoal', 'dailyWaterGoalMl', 'weeklyWorkoutGoal', 'targetWeightKg',
+        'weightUnit', 'waterUnit',
+        'workoutReminderEnabled', 'workoutReminderTime', 'workoutReminderDays', 'workoutReminderLabel',
+        'hydrationReminderEnabled', 'hydrationIntervalMin', 'hydrationWakeTime', 'hydrationSleepTime',
+        'soundAlertsEnabled', 'browserNotificationsEnabled', 'sampleSeeded',
+        'createdAt', 'updatedAt'
+      ])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && isBoundedString(data.displayName, 1, 80)
+      && data.goalType in ['lose_weight', 'build_muscle', 'improve_endurance', 'stay_active']
+      && data.experienceLevel in ['beginner', 'intermediate', 'advanced']
+      && data.dailyCalorieGoal is number && data.dailyCalorieGoal >= 100 && data.dailyCalorieGoal <= 5000
+      && data.dailyWaterGoalMl is number && data.dailyWaterGoalMl >= 500 && data.dailyWaterGoalMl <= 8000
+      && data.weeklyWorkoutGoal is number && data.weeklyWorkoutGoal >= 1 && data.weeklyWorkoutGoal <= 14
+      && data.targetWeightKg is number && data.targetWeightKg >= 25 && data.targetWeightKg <= 300
+      && data.weightUnit in ['kg', 'lbs']
+      && data.waterUnit in ['ml', 'oz']
+      && data.workoutReminderEnabled is bool
+      && isValidTimeStr(data.workoutReminderTime)
+      && data.workoutReminderDays is list && data.workoutReminderDays.size() <= 7
+      && (data.workoutReminderDays.size() == 0 || (data.workoutReminderDays[0] is int && data.workoutReminderDays[0] >= 0 && data.workoutReminderDays[0] <= 6))
+      && isBoundedString(data.workoutReminderLabel, 0, 80)
+      && data.hydrationReminderEnabled is bool
+      && data.hydrationIntervalMin is number && data.hydrationIntervalMin >= 15 && data.hydrationIntervalMin <= 240
+      && isValidTimeStr(data.hydrationWakeTime)
+      && isValidTimeStr(data.hydrationSleepTime)
+      && data.soundAlertsEnabled is bool
+      && data.browserNotificationsEnabled is bool
+      && data.sampleSeeded is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkout(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'title', 'category', 'date', 'durationMin',
+        'caloriesBurned', 'intensity', 'notes', 'exercisesCompleted', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'title', 'category', 'date', 'durationMin',
+        'caloriesBurned', 'intensity', 'notes', 'exercisesCompleted', 'createdAt'
+      ])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && isBoundedString(data.title, 1, 100)
+      && data.category in ['strength', 'cardio', 'hiit', 'mobility', 'walk', 'core']
+      && isValidDateStr(data.date)
+      && data.durationMin is number && data.durationMin >= 1 && data.durationMin <= 480
+      && data.caloriesBurned is number && data.caloriesBurned >= 1 && data.caloriesBurned <= 5000
+      && data.intensity in ['low', 'moderate', 'high']
+      && isBoundedString(data.notes, 0, 300)
+      && data.exercisesCompleted is list && data.exercisesCompleted.size() <= 20
+      && (data.exercisesCompleted.size() == 0 || isBoundedString(data.exercisesCompleted[0], 1, 80))
+      && data.createdAt is timestamp;
+    }
+
+    function isValidHydration(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'date', 'timeLabel', 'amountMl', 'drinkType', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'date', 'timeLabel', 'amountMl', 'drinkType', 'createdAt'
+      ])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && isValidDateStr(data.date)
+      && isValidTimeStr(data.timeLabel)
+      && data.amountMl is number && data.amountMl >= 10 && data.amountMl <= 3000
+      && data.drinkType in ['water', 'electrolytes', 'tea', 'infused']
+      && data.createdAt is timestamp;
+    }
+
+    function isValidMetric(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'date', 'weightKg', 'steps', 'restingHr', 'notes', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'date', 'weightKg', 'steps', 'restingHr', 'notes', 'createdAt'
+      ])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && isValidDateStr(data.date)
+      && data.weightKg is number && data.weightKg >= 25 && data.weightKg <= 300
+      && data.steps is number && data.steps >= 0 && data.steps <= 100000
+      && data.restingHr is number && data.restingHr >= 30 && data.restingHr <= 220
+      && isBoundedString(data.notes, 0, 200)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidDailyCheck(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'date', 'planKey', 'completedIds', 'loggedToWorkouts', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'date', 'planKey', 'completedIds', 'loggedToWorkouts', 'updatedAt'
+      ])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && isValidDateStr(data.date)
+      && isBoundedString(data.planKey, 1, 60)
+      && data.completedIds is list && data.completedIds.size() <= 25
+      && (data.completedIds.size() == 0 || isBoundedString(data.completedIds[0], 1, 60))
+      && data.loggedToWorkouts is bool
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAlert(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'type', 'title', 'message', 'status', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'type', 'title', 'message', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && data.type in ['workout', 'hydration', 'goal']
+      && isBoundedString(data.title, 1, 100)
+      && isBoundedString(data.message, 1, 240)
+      && data.status in ['active', 'dismissed', 'completed', 'snoozed']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // ---- Collection Rules ----
+    match /users/{userId}/settings/{settingId} {
+      allow get: if isOwner(userId) && isValidId(settingId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(settingId)
+        && isValidPreferences(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(settingId)
+        && isValidPreferences(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'goalType', 'experienceLevel',
+          'dailyCalorieGoal', 'dailyWaterGoalMl', 'weeklyWorkoutGoal', 'targetWeightKg',
+          'weightUnit', 'waterUnit',
+          'workoutReminderEnabled', 'workoutReminderTime', 'workoutReminderDays', 'workoutReminderLabel',
+          'hydrationReminderEnabled', 'hydrationIntervalMin', 'hydrationWakeTime', 'hydrationSleepTime',
+          'soundAlertsEnabled', 'browserNotificationsEnabled', 'sampleSeeded',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /users/{userId}/workouts/{workoutId} {
+      allow get: if isOwner(userId) && isValidId(workoutId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(workoutId)
+        && isValidWorkout(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow update: if isOwner(userId) && isValidId(workoutId)
+        && isValidWorkout(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'date', 'durationMin', 'caloriesBurned', 'intensity', 'notes', 'exercisesCompleted'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(workoutId);
+    }
+
+    match /users/{userId}/hydration/{logId} {
+      allow get: if isOwner(userId) && isValidId(logId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(logId)
+        && isValidHydration(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow update: if isOwner(userId) && isValidId(logId)
+        && isValidHydration(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'date', 'timeLabel', 'amountMl', 'drinkType'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(logId);
+    }
+
+    match /users/{userId}/metrics/{metricId} {
+      allow get: if isOwner(userId) && isValidId(metricId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(metricId)
+        && isValidMetric(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow update: if isOwner(userId) && isValidId(metricId)
+        && isValidMetric(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'date', 'weightKg', 'steps', 'restingHr', 'notes'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(metricId);
+    }
+
+    match /users/{userId}/dailyChecks/{dateId} {
+      allow get: if isOwner(userId) && isValidId(dateId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(dateId)
+        && isValidDailyCheck(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(dateId)
+        && isValidDailyCheck(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().date == existing().date
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'planKey', 'completedIds', 'loggedToWorkouts', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(dateId);
+    }
+
+    match /users/{userId}/alerts/{alertId} {
+      allow get: if isOwner(userId) && isValidId(alertId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(alertId)
+        && isValidAlert(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(alertId)
+        && isValidAlert(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status in ['active', 'snoozed']
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(alertId);
+    }
+  }
+}

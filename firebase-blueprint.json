@@ -1,0 +1,172 @@
+{
+  "entities": {
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "User fitness targets, units, and alert schedule settings stored privately per user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "goalType": { "type": "string", "enum": ["lose_weight", "build_muscle", "improve_endurance", "stay_active"] },
+        "experienceLevel": { "type": "string", "enum": ["beginner", "intermediate", "advanced"] },
+        "dailyCalorieGoal": { "type": "number" },
+        "dailyWaterGoalMl": { "type": "number" },
+        "weeklyWorkoutGoal": { "type": "number" },
+        "targetWeightKg": { "type": "number" },
+        "weightUnit": { "type": "string", "enum": ["kg", "lbs"] },
+        "waterUnit": { "type": "string", "enum": ["ml", "oz"] },
+        "workoutReminderEnabled": { "type": "boolean" },
+        "workoutReminderTime": { "type": "string", "minLength": 5, "maxLength": 5, "pattern": "^[0-2][0-9]:[0-5][0-9]$" },
+        "workoutReminderDays": { "type": "array" },
+        "workoutReminderLabel": { "type": "string", "maxLength": 80 },
+        "hydrationReminderEnabled": { "type": "boolean" },
+        "hydrationIntervalMin": { "type": "number" },
+        "hydrationWakeTime": { "type": "string", "minLength": 5, "maxLength": 5, "pattern": "^[0-2][0-9]:[0-5][0-9]$" },
+        "hydrationSleepTime": { "type": "string", "minLength": 5, "maxLength": 5, "pattern": "^[0-2][0-9]:[0-5][0-9]$" },
+        "soundAlertsEnabled": { "type": "boolean" },
+        "browserNotificationsEnabled": { "type": "boolean" },
+        "sampleSeeded": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "goalType",
+        "experienceLevel",
+        "dailyCalorieGoal",
+        "dailyWaterGoalMl",
+        "weeklyWorkoutGoal",
+        "targetWeightKg",
+        "weightUnit",
+        "waterUnit",
+        "workoutReminderEnabled",
+        "workoutReminderTime",
+        "workoutReminderDays",
+        "workoutReminderLabel",
+        "hydrationReminderEnabled",
+        "hydrationIntervalMin",
+        "hydrationWakeTime",
+        "hydrationSleepTime",
+        "soundAlertsEnabled",
+        "browserNotificationsEnabled",
+        "sampleSeeded",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkoutLog": {
+      "title": "WorkoutLog",
+      "description": "Completed workout session record with duration and estimated calories burned.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["strength", "cardio", "hiit", "mobility", "walk", "core"] },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "durationMin": { "type": "number" },
+        "caloriesBurned": { "type": "number" },
+        "intensity": { "type": "string", "enum": ["low", "moderate", "high"] },
+        "notes": { "type": "string", "maxLength": 300 },
+        "exercisesCompleted": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "category",
+        "date",
+        "durationMin",
+        "caloriesBurned",
+        "intensity",
+        "notes",
+        "exercisesCompleted",
+        "createdAt"
+      ]
+    },
+    "HydrationLog": {
+      "title": "HydrationLog",
+      "description": "Individual fluid intake entry contributing to daily hydration alerts.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "timeLabel": { "type": "string", "minLength": 5, "maxLength": 5, "pattern": "^[0-2][0-9]:[0-5][0-9]$" },
+        "amountMl": { "type": "number" },
+        "drinkType": { "type": "string", "enum": ["water", "electrolytes", "tea", "infused"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "date", "timeLabel", "amountMl", "drinkType", "createdAt"]
+    },
+    "BodyMetric": {
+      "title": "BodyMetric",
+      "description": "Daily body weight, steps, and resting heart rate tracking snapshot.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "weightKg": { "type": "number" },
+        "steps": { "type": "number" },
+        "restingHr": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "date", "weightKg", "steps", "restingHr", "notes", "createdAt"]
+    },
+    "DailyPlanCheck": {
+      "title": "DailyPlanCheck",
+      "description": "Checklist progress for today's recommended workout plan.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "planKey": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "completedIds": { "type": "array" },
+        "loggedToWorkouts": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "date", "planKey", "completedIds", "loggedToWorkouts", "updatedAt"]
+    },
+    "AlertEvent": {
+      "title": "AlertEvent",
+      "description": "Triggered workout, hydration, or goal alert notification log.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["workout", "hydration", "goal"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "status": { "type": "string", "enum": ["active", "dismissed", "completed", "snoozed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "type", "title", "message", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "User preferences, fitness goals, and reminder schedules."
+    },
+    "/users/{userId}/workouts/{workoutId}": {
+      "schema": { "$ref": "#/entities/WorkoutLog" },
+      "description": "Personal workout logs and calories burned."
+    },
+    "/users/{userId}/hydration/{logId}": {
+      "schema": { "$ref": "#/entities/HydrationLog" },
+      "description": "Personal hydration intake logs."
+    },
+    "/users/{userId}/metrics/{metricId}": {
+      "schema": { "$ref": "#/entities/BodyMetric" },
+      "description": "Personal body weight, steps, and resting heart rate records."
+    },
+    "/users/{userId}/dailyChecks/{dateId}": {
+      "schema": { "$ref": "#/entities/DailyPlanCheck" },
+      "description": "Daily exercise checklist completion state."
+    },
+    "/users/{userId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/AlertEvent" },
+      "description": "Triggered alert history and statuses."
+    }
+  }
+}
