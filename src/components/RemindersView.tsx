@@ -314,7 +314,10 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
             <div className="flex justify-end mt-4">
         <button
           type="button"
-          onClick={() => onUpdatePreferences(preferences)}
+          onClick={() => {
+  onUpdatePreferences({ ...preferences });
+  alert('Reminder settings saved!');
+}}
           className="px-5 py-2 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 transition-colors"
         >
           Save Reminder Settings
